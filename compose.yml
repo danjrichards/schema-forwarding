@@ -1,0 +1,65 @@
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.9.5
+    hostname: zookeeper
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.9.5
+    hostname: kafka
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:8.2.0
+    hostname: schema-registry
+    container_name: schema-registry
+    depends_on:
+      - kafka
+    ports:
+      - "8081:8081"
+    environment:
+      # Core SR config
+      SCHEMA_REGISTRY_LISTENERS: "http://0.0.0.0:8081"
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: "PLAINTEXT://kafka:9092"
+      SCHEMA_REGISTRY_HOST_NAME: "schema-registry"
+
+      # Enable USM and Schema Importer plugins (both JARs are already in the image)
+      SCHEMA_REGISTRY_RESOURCE_EXTENSION_CLASS: 'io.confluent.schema.registry.usm.UsmSchemaRegistryExtension,io.confluent.schema.importer.SchemaImporterResourceExtension'
+
+      # Allow mode changes (needed for FORWARD)
+      SCHEMA_REGISTRY_MODE_MUTABILITY: "true"
+
+      # USM Plugin Configuration - Remote Confluent Cloud Schema Registry
+      # Credentials loaded from .env file
+      SCHEMA_REGISTRY_USM_SCHEMA_REGISTRY_REMOTE_ENDPOINT: "${CC_SR_ENDPOINT}"
+      SCHEMA_REGISTRY_USM_SCHEMA_REGISTRY_REMOTE_API_KEY: "${CC_SR_API_KEY}"
+      SCHEMA_REGISTRY_USM_SCHEMA_REGISTRY_REMOTE_API_SECRET: "${CC_SR_API_SECRET}"
+
+      # Optional: Remote context prefix (e.g., "site1:.") - adds prefix to subjects when forwarding
+      SCHEMA_REGISTRY_USM_SCHEMA_REGISTRY_REMOTE_CONTEXT_PREFIX: "${REMOTE_CONTEXT_PREFIX}"
+
+      # Schema Importer Configuration - Required for encrypting stored credentials
+      SCHEMA_REGISTRY_PASSWORD_ENCODER_SECRET: "${PASSWORD_ENCODER_SECRET}"
+
+      # Logging configuration
+      # SCHEMA_REGISTRY_LOG4J_ROOT_LOGLEVEL: "DEBUG"
+      # SCHEMA_REGISTRY_LOG4J_LOGGERS: "io.confluent.kafka.schemaregistry.storage.KafkaSchemaRegistry=DEBUG,io.confluent.kafka.schemaregistry.client.rest.RestService=DEBUG"

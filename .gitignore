@@ -1,0 +1,8 @@
+# Environment variables with secrets
+.env
+
+# Docker volumes
+volumes/
+
+# Claude Code session data
+.claude/
